@@ -212,12 +212,13 @@
                 <details class="institution-guide">
                   <summary>How to add a new institution</summary>
                   <ol>
-                    <li>In Constant Contact, make sure the institution's members are on the Virtual Members list used by this website (<strong>SEMCME Virtual Members (ALL Contacts)</strong>).</li>
-                    <li>Create or check a Constant Contact segment named <strong>Virtual Membership - [Institution] Contacts</strong>, replacing [Institution] with the institution name. Confirm that the segment includes the correct contacts.</li>
+                    <li>In Constant Contact, go to <strong>Sign up forms</strong> and open <strong>Virtual Membership User Registration</strong>. Add the institution as an option in the <strong>SEMCME Virtual Member Institution</strong> custom field, then save the field and publish or update the form so users can select it. Keep existing institution options that are still in use.</li>
+                    <li>Create or check a Constant Contact segment named <strong>Virtual Membership - [Institution] Contacts</strong>, replacing [Institution] with the same institution name used in the custom field. Set its criteria to list membership in <strong>SEMCME Virtual Members (ALL Contacts)</strong> <strong>AND</strong> the custom field <strong>SEMCME Virtual Member Institution</strong> matching that institution.</li>
                     <li>Below, enter only the institution name. For <strong>Virtual Membership - Example Hospital Contacts</strong>, enter <strong>Example Hospital</strong>.</li>
                     <li>Click <strong>Add institution</strong>. Wait for the green confirmation and check that the name appears under Currently checked.</li>
+                    <li>Users can now register through the form and select their institution. Once users have registered, confirm they appear on <strong>SEMCME Virtual Members (ALL Contacts)</strong> and in the institution's segment. A new segment may be empty until users register with that institution selected.</li>
                     <li>Click <strong>Sync members</strong> above. When it finishes, check the Institution column for a member of the new institution.</li>
-                    <li>If the label is missing, check the segment name and contact membership in Constant Contact, then sync again. Retry transient connection errors. If authorization has expired or was revoked, ask the integration owner to reconnect once for all admins.</li>
+                    <li>If the label is missing, check the segment name, the contact's selected institution, and membership in the correct list in Constant Contact, then sync again. Retry transient connection errors. If authorization has expired or was revoked, ask the integration owner to reconnect once for all admins.</li>
                   </ol>
                   <p>This form adds a name to the website's segment checker. It does not create a Constant Contact segment or enroll members. Removing a name stops future checks for that institution; it does not delete members or clear saved institution labels.</p>
                 </details>
