@@ -7,7 +7,11 @@ assert.equal(materialMatchesBrowse(pending, { view: 'additional' }), false);
 assert.equal(materialReviewState(pending).needsReview, true);
 assert.equal(materialMatchesBrowse({ ...pending, competencyReviewed: true }, { view: 'additional' }), false);
 const reviewed = { ...pending, competencyReviewed: true, surveyReviewed: true };
-assert.equal(materialMatchesBrowse(reviewed, { view: 'additional' }), true);
+assert.equal(materialMatchesBrowse(reviewed, { view: 'additional' }), false);
+assert.equal(materialReviewState(reviewed).needsReview, false);
+const topicOnly = { ...reviewed, tags: [{ id: 'obgyn', taxonomy: 'topic' }] };
+assert.equal(materialMatchesBrowse(topicOnly, { view: 'topic', tagId: 'obgyn' }), true);
+assert.equal(materialMatchesBrowse(topicOnly), true);
 const tagged = { ...pending, tags: [
   { id: 'communication', taxonomy: 'competency' },
   { id: 'professionalism', taxonomy: 'competency' },
@@ -24,4 +28,4 @@ assert.equal(materialMatchesBrowse({ ...tagged, enabled: false }), false);
 const disabledTag = { ...reviewed, tags: [{ id: 'disabled', taxonomy: 'survey', enabled: false }] };
 assert.equal(materialMatchesBrowse(disabledTag, { view: 'additional' }), false);
 assert.equal(materialMatchesBrowse(disabledTag, { view: 'survey', tagId: 'disabled' }), false);
-console.log('PASS: All Materials, partial review, Additional Topics, multi-category placement, disabled materials and tags.');
+console.log('PASS: All Materials, partial review, topic-only materials, multi-category placement, disabled materials and tags.');

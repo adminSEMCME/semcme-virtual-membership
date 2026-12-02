@@ -10,7 +10,7 @@ if (!url || new URL(url).hostname !== '127.0.0.1' || !new URL(url).pathname.incl
 }
 assert.equal(prefixTables("SELECT * FROM members WHERE email='members' -- members", 'vm_'), "SELECT * FROM vm_members WHERE email='members' -- members");
 assert.throws(() => prefixTables('SELECT 1', 'rws_'));
-Object.assign(process.env, {
+Object.assign(process.env, { NODE_ENV: 'test', ALLOW_LOCAL_MEMBERSHIP_FOR_TESTS: '1',
   VERCEL: '1', DATABASE_URL: url, DATABASE_PROVIDER: 'postgres', DATABASE_TABLE_PREFIX: 'vm_',
   COOKIE_SECRET: 'local-test-secret', ADMIN_PASSWORD: 'test-password', GLOBAL_ADMIN_PASSWORD: '',
   ADMIN_USERNAME: '', GLOBAL_ADMIN_USERNAME: '', CONSTANT_CONTACT_ACCESS_TOKEN: '',

@@ -12,7 +12,7 @@ const all=async(s,p)=>(await client.query(prefixTables(s,'vm_'),p)).rows;
 const adapter={all,get:async(s,p)=>(await all(s,p))[0],run:all,transaction:async f=>{await client.query('BEGIN');try{const result=await f(adapter);await client.query('COMMIT');return result;}catch(e){await client.query('ROLLBACK');throw e;}}};
 try{
 const migration=await readFile('database/migrations/20261109-unify-library.sql','utf8');await client.query(migration);
-assert.equal(materialReviewState({competencyReviewed:true,surveyReviewed:true,tags:[{taxonomy:'topic'}]}).additionalTopics,true);
+assert.equal(materialReviewState({competencyReviewed:true,surveyReviewed:true,tags:[{taxonomy:'topic'}]}).needsReview,false);
 const catalog=createLibraryCatalog(adapter);
 const sourceBefore=await all('SELECT * FROM library_resources ORDER BY id');
 const event={title:'Faculty Development test event',description:'Test',ctaUrl:'https://example.org/unified-event-test'};

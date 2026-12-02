@@ -23,7 +23,7 @@ console.log(JSON.stringify({matched:assignments.length,tagLinks:assignments.redu
 const payload=JSON.stringify(assignments);
 const sql=`-- Boss-approved assignments from SEMCME PDF revised November 3, 2026.
 -- Matches exact material identities, adds tags, and preserves existing edits/tags.
--- Unspecified survey areas stay unfinished. No material is classified as Additional Topics.
+-- Unspecified survey areas stay unfinished.
 BEGIN;
 DO $mapping$
 DECLARE entry jsonb; material_id text; tag_id text; source_note text;

@@ -1,5 +1,6 @@
 import { initializeMemberCatalog } from './member-catalog.js';
 import { prepareMagicLink } from './magic-link.js';
+import { createMemberAccessMonitor } from './member-access.js';
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) =>
@@ -20,6 +21,7 @@ const api = async (url, options = {}) => {
   if (!r.ok) {
     const error = new Error(b.error || "Please try again.");
     error.data = b;
+    if (b.membershipUnavailable || (r.status === 401 && ['/api/library', '/api/catalog', '/api/virtual-events'].includes(url))) suspendLibrary(error.message);
     throw error;
   }
   return b;
@@ -30,6 +32,32 @@ const heroSyncIntervalMs = 60 * 1000;
 let activeEvent = 0,
   carouselTimer,
   heroSyncTimer;
+const accessMonitor = createMemberAccessMonitor({ check: async () => (await api('/api/auth/session', { cache: 'no-store' })).authenticated, onDenied: suspendLibrary });
+function suspendLibrary(message) {
+  accessMonitor.stop();
+  clearInterval(heroSyncTimer);
+  clearInterval(carouselTimer);
+  library = null;
+  $('#library').classList.add('hidden');
+  $('#welcome').classList.remove('hidden');
+  $('#registerTop').classList.remove('hidden');
+  $('#logout').classList.add('hidden');
+  $('#supportTop').classList.add('hidden');
+  $('#memberResults').replaceChildren();
+  $('#featureBanner').replaceChildren();
+  status($('#loginForm'), esc(message));
+}
+async function ensureMemberAccess() {
+  try {
+    const result = await api('/api/auth/session', { cache: 'no-store' });
+    if (!result.authenticated) throw new Error('Your membership is no longer active. Please contact SEMCME if you need assistance.');
+  } catch (error) {
+    suspendLibrary(error.message);
+    throw error;
+  }
+}
+window.addEventListener('focus', () => accessMonitor.verify());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) accessMonitor.verify(); });
 
 function status(form, message, type = "error") {
   const state = type === true ? "success" : type === false ? "error" : type;
@@ -98,7 +126,7 @@ $("#logout").addEventListener("click", async () => {
 
 function renderLibrary() {
   renderEvent(0);
-  initializeMemberCatalog({ api, esc });
+  initializeMemberCatalog({ api, esc, ensureAccess: ensureMemberAccess });
 }
 const eventSignature = (events = []) =>
   events
@@ -174,9 +202,10 @@ async function loadLibrary() {
     $("#supportTop").classList.remove("hidden");
     renderLibrary();
     startHeroSync();
+    accessMonitor.start();
     scrollTo(0, 0);
-  } catch {
-    /* logged out */
+  } catch (error) {
+    suspendLibrary(error.message);
   }
 }
 
@@ -222,6 +251,8 @@ $("#supportForm").addEventListener("submit", async (e) => {
   }
 });
 
-const config = await api("/api/config");
-if (config.registrationUrl) $("#registerTop").href = config.registrationUrl;
-if (!(await verifyMagicLink()) && config.authenticated) await loadLibrary();
+try {
+  const config = await api("/api/config");
+  if (config.registrationUrl) $("#registerTop").href = config.registrationUrl;
+  if (!(await verifyMagicLink()) && config.authenticated) await loadLibrary();
+} catch (error) { suspendLibrary(error.message); }

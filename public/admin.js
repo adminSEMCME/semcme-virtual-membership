@@ -233,9 +233,6 @@ async function load() {
     $("#dashboard").classList.remove("hidden");
     renderHeroEvents(d.heroEvents || []);
     renderMembers(d.members || []);
-    $('#constantContactStatus').textContent = d.constantContactConfigured
-      ? 'Constant Contact connection is saved for all admins. Sync members renews access automatically when needed.'
-      : 'Constant Contact is not connected. Ask the integration owner to connect once for all admins.';
     renderInstitutionSegments(d.virtualInstitutionSegments || []);
     renderSupport(d.support || []);
     await catalogAdmin.load();

@@ -394,7 +394,11 @@ const memberId = req => {
   if (!value.startsWith('member:')) return 0;
   return Number(value.slice(7)) || 0;
 };
-const member = async req => Boolean(memberId(req) && await db.get("SELECT id FROM members WHERE id=$1 AND cc_status <> 'constant_contact_removed'", [memberId(req)]));
+const member = async req => {
+  const id = memberId(req);
+  const row = id ? await db.get('SELECT * FROM members WHERE id=$1', [id]) : null;
+  return Boolean(row && await currentMembership(row.email));
+};
 const admin = req => validSigned(cookies(req).semcme_admin, 'admin');
 const cookie = (name, value, days=7) => `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${days*86400}${isProd?'; Secure':''}`;
 const clearCookie = name => `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
@@ -1340,10 +1344,31 @@ async function constantContactListContacts({ email = '' } = {}) {
   return { configured:true, records, listId, listName:ccVirtualMembersListName };
 }
 
+const localMembershipTests = process.env.NODE_ENV === 'test' && process.env.ALLOW_LOCAL_MEMBERSHIP_FOR_TESTS === '1';
+async function revokeMembership(email) {
+  await db.run("UPDATE members SET cc_status='constant_contact_removed', updated_at=CURRENT_TIMESTAMP WHERE email=$1", [email]);
+  await db.run('DELETE FROM magic_links WHERE member_id IN (SELECT id FROM members WHERE email=$1)', [email]);
+}
+async function liveMembershipResult(email) {
+  try {
+    const result = await constantContactListContacts({ email });
+    if (!result.configured) throw new Error('Constant Contact is not configured.');
+    const match = result.records.find(record => extractEmail(record) === email);
+    if (!match) await revokeMembership(email);
+    return { result, match };
+  } catch (error) {
+    console.error('Membership verification unavailable:', error.message);
+    throw Object.assign(new Error('We cannot verify your membership right now. Please try again shortly.'), { status: 503, membershipUnavailable: true });
+  }
+}
+async function currentMembership(email) {
+  if (localMembershipTests) return Boolean(await db.get("SELECT id FROM members WHERE email=$1 AND cc_status <> 'constant_contact_removed'", [email]));
+  const { match } = await liveMembershipResult(email);
+  return Boolean(match);
+}
+
 async function findConstantContactListMember(email) {
-  const result = await constantContactListContacts({ email });
-  if (!result.configured) return { configured:false, member:null };
-  const match = result.records.find(r => extractEmail(r) === email);
+  const { match } = await liveMembershipResult(email);
   if (!match) return { configured:true, member:null };
   let member = await upsertMemberFromContact(await constantContactContactDetail(match));
   if (member && !member.institution) {
@@ -1418,22 +1443,10 @@ async function createMagicLink(memberRow) {
 }
 
 async function requestMagicLink(email) {
-  let row = await db.get('SELECT * FROM members WHERE email=$1', [email]);
-  if (row?.cc_status === 'constant_contact_removed') row = null;
-  let source = row ? 'database' : '';
-  if (row && !row.institution && await ccAuth.configured()) {
-    try {
-      row = await syncMemberInstitutionFromSegments(email) || row;
-    } catch (e) {
-      console.error(e.message);
-    }
-  }
-  if (!row) {
-    const checked = await findConstantContactListMember(email);
-    if (!checked.configured) throw Object.assign(new Error('Constant Contact list lookup is not configured for Virtual Membership yet.'), { status:503 });
-    row = checked.member;
-    source = row ? 'constant_contact_list' : '';
-  }
+  const row = localMembershipTests
+    ? await db.get("SELECT * FROM members WHERE email=$1 AND cc_status <> 'constant_contact_removed'", [email])
+    : (await findConstantContactListMember(email)).member;
+  const source = 'constant_contact_list';
   if (!row) throw Object.assign(new Error('This email is not registered for SEMCME Virtual Membership.'), { status:404, registrationUrl });
   const signInUrl = await createMagicLink(row);
   const signInEmail = buildMagicLinkEmail(signInUrl);
@@ -1477,6 +1490,7 @@ async function verifyMagicToken(token) {
   const email = clean(payload.email, 200).toLowerCase();
   if (!emailOk(email)) return null;
 
+  if (!await currentMembership(email)) return null;
   // Old sign-in links cannot recreate removed members or overwrite current membership.
   return db.get("UPDATE members SET last_login_at=CURRENT_TIMESTAMP WHERE email=$1 AND cc_status <> 'constant_contact_removed' RETURNING *", [email]);
 }
@@ -1561,6 +1575,7 @@ async function api(req, res, path) {
     const events = await getVirtualEvents(true);
     return json(res,200,{ok:true,count:events.length});
   }
+  if (path === '/api/auth/session' && req.method === 'GET') return json(res,200,{authenticated:await member(req)});
   if (path === '/api/config' && req.method === 'GET') return json(res,200,{ authenticated:await member(req), emailConfigured:Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) || Boolean(process.env.RESEND_API_KEY), constantContactConfigured: await ccAuth.configured(), registrationUrl });
   if (path === '/api/auth/request-link' && req.method === 'POST') {
     const b=await readBody(req); const email=clean(b.email,200).toLowerCase();
@@ -1762,7 +1777,7 @@ async function handleRequest(req, res) {
     else await serveStatic(res, path);
   } catch(e) {
     console.error(e);
-    if(!res.headersSent) json(res,500,{error:'Something went wrong. Please try again.'});
+    if(!res.headersSent) json(res,e.status || 500,{error:e.membershipUnavailable ? e.message : 'Something went wrong. Please try again.', ...(e.membershipUnavailable ? {membershipUnavailable:true} : {})});
     else res.end();
   }
 }

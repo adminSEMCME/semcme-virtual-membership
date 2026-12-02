@@ -598,10 +598,28 @@ button.is-loading::after {
 
 .members-panel {
   overflow: visible;
+  min-width: 0;
 }
 
 .members-panel .table-wrap {
   overflow: auto;
+}
+.members-panel > .member-removal-guide {
+  margin: 0 28px 20px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8fbfc;
+  line-height: 1.6;
+}
+.member-removal-guide p { margin: 12px 0 0; }
+.members-panel .table-panel-head > div:first-child { flex: 1 1 360px; min-width: 0; }
+.members-panel .member-actions { flex: 0 1 auto; }
+.members-panel .table-panel-head { flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .members-panel .table-panel-head { padding: 20px 16px; }
+  .members-panel > .member-removal-guide { margin: 0 16px 18px; }
+  .members-panel .member-actions { justify-content: flex-start; }
 }
 .table-panel h2 {
   margin: 0;

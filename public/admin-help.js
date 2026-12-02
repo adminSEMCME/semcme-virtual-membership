@@ -1,23 +1,28 @@
 export function initializeAdminHelp(guide, canHover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
   if (!guide) return;
   const items = [...guide.querySelectorAll('.catalog-help-item')];
-  const closeOthers = item => items.forEach(other => { if (other !== item) other.open = false; });
+  function setOpen(item, open) {
+    item.classList.toggle('is-open', open);
+    item.querySelector('.catalog-help-heading').setAttribute('aria-expanded', String(open));
+    item.querySelector('.catalog-help-content').inert = !open;
+  }
+  function open(item) {
+    if (!guide.open) return;
+    items.forEach(other => setOpen(other, other === item));
+  }
   for (const item of items) {
-    item.open = false;
-    item.querySelector('summary').addEventListener('click', event => {
-      event.preventDefault();
-      const opening = !item.open;
-      closeOthers(item);
-      item.open = opening;
-    });
+    const heading = item.querySelector('.catalog-help-heading');
+    setOpen(item, false);
     item.addEventListener('pointerenter', event => {
-      if (!guide.open || event.pointerType === 'touch' || !canHover()) return;
-      closeOthers(item);
-      item.open = true;
+      if (event.pointerType !== 'touch' && canHover()) open(item);
     });
-    item.addEventListener('toggle', () => { if (item.open) closeOthers(item); });
+    item.addEventListener('pointerleave', () => setOpen(item, false));
+    // Keyboard users can read help by tabbing to its heading, without click-to-toggle behavior.
+    heading.addEventListener('focus', () => { if (heading.matches(':focus-visible')) open(item); });
+    item.addEventListener('focusout', event => { if (!item.contains(event.relatedTarget)) setOpen(item, false); });
+    heading.addEventListener('keydown', event => { if (event.key === 'Escape') setOpen(item, false); });
   }
   guide.addEventListener('toggle', event => {
-    if (event.target === guide && !guide.open) items.forEach(item => { item.open = false; });
+    if (event.target === guide && !guide.open) items.forEach(item => setOpen(item, false));
   });
 }

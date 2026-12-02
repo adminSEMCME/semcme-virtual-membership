@@ -6,8 +6,17 @@
 .catalog-help-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin-top: 16px; }
 .catalog-help-grid { align-items: start; }
 .catalog-help-item { background: #fff; border: 1px solid #eadfbc; border-radius: 8px; padding: 18px; }
-.catalog-help-item > summary { color: #174569; font-size: 17px; }
-.catalog-help-item[open] > summary { margin-bottom: 12px; }
+.catalog-help-item h3 { margin: 0; }
+.catalog-help-heading { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: #174569; font: inherit; text-align: left; cursor: default; }
+.catalog-help-heading::before { content: '\25B8'; display: inline-block; transition: transform 240ms ease; }
+.catalog-help-item.is-open .catalog-help-heading::before { transform: rotate(90deg); }
+.catalog-help-heading:focus-visible { outline: 3px solid #00519d; outline-offset: 4px; }
+.admin-body .catalog-help-heading { cursor: default; }
+.catalog-help-content { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 260ms ease, opacity 180ms ease; }
+.catalog-help-content > div { overflow: hidden; min-height: 0; }
+.catalog-help-content > div > :first-child { margin-top: 12px; }
+.catalog-help-item.is-open .catalog-help-content { grid-template-rows: 1fr; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .catalog-help-content,.catalog-help-heading::before { transition: none; } }
 .catalog-help-grid ul,.catalog-help-grid ol { padding-left: 20px; margin: 0; }
 .catalog-help-grid li + li { margin-top: 6px; }
 .legacy-controls > summary { cursor: pointer; color: #536573; font-weight: 700; }

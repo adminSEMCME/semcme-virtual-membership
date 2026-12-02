@@ -15,6 +15,6 @@ assert.equal(first.links.length,276);
 assert.equal(new Set(first.links.map(l=>l.material_id)).size,129);
 assert.equal(first.materials.filter(m=>m.competency_reviewed&&m.survey_reviewed&&!first.links.some(l=>l.material_id===m.id)).length,0);
 assert.equal(unresolved.length,1);
-console.log('PASS: all 276 approved connections on 129 materials, title and URL preservation, pending mappings excluded from Additional Topics, unchanged original library, and identical results on rerun.');
+console.log('PASS: all 276 approved connections on 129 materials, title and URL preservation, pending mappings remain unfinished, unchanged original library, and identical results on rerun.');
 console.log(JSON.stringify({competencyReviewed:first.materials.filter(m=>m.competency_reviewed).length,surveyReviewed:first.materials.filter(m=>m.survey_reviewed).length,needsReview:first.materials.filter(m=>!m.competency_reviewed||!m.survey_reviewed).length}));
 } finally {await db.end();}

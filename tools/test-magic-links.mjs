@@ -4,7 +4,7 @@ import {createHmac,createHash,randomBytes} from 'node:crypto';
 import pg from 'pg';
 const url=process.env.TEST_DATABASE_URL;
 if(!url||new URL(url).hostname!=='127.0.0.1'||!new URL(url).pathname.includes('test'))throw Error('Local test database required');
-Object.assign(process.env,{VERCEL:'1',DATABASE_URL:url,DATABASE_PROVIDER:'postgres',DATABASE_TABLE_PREFIX:'vm_',COOKIE_SECRET:'auth-regression-test',CONSTANT_CONTACT_ACCESS_TOKEN:'',CONSTANT_CONTACT_CLIENT_ID:'',CONSTANT_CONTACT_CLIENT_SECRET:'',CONSTANT_CONTACT_REFRESH_TOKEN:''});
+Object.assign(process.env, { NODE_ENV: 'test', ALLOW_LOCAL_MEMBERSHIP_FOR_TESTS: '1', VERCEL:'1',DATABASE_URL:url,DATABASE_PROVIDER:'postgres',DATABASE_TABLE_PREFIX:'vm_',COOKIE_SECRET:'auth-regression-test',CONSTANT_CONTACT_ACCESS_TOKEN:'',CONSTANT_CONTACT_CLIENT_ID:'',CONSTANT_CONTACT_CLIENT_SECRET:'',CONSTANT_CONTACT_REFRESH_TOKEN:''});
 const db=new pg.Client({connectionString:url});await db.connect();
 const originalFetch=globalThis.fetch;globalThis.fetch=async()=>{throw Error('External requests disabled');};
 const {default:handler}=await import('../server.js');const server=http.createServer(handler);await new Promise(r=>server.listen(0,'127.0.0.1',r));

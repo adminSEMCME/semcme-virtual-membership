@@ -51,6 +51,7 @@ let mode = 'normal';
 let wrongList = true;
 let currentAccess = 'saved-access';
 let tokenCalls = 0;
+const liveEmails = new Set(['keep@example.org', 'removed@example.org', 'second@example.org']);
 const contact = email => ({ contact_id: email.split('@')[0], email_address: { address: email }, first_name: 'Test', institution: 'Example Institution' });
 globalThis.fetch = async (input, request = {}) => {
   const url = new URL(input);
@@ -66,6 +67,11 @@ globalThis.fetch = async (input, request = {}) => {
   if (url.pathname === '/v3/segments') return mode === 'segment-error' ? response({}, 503) : response({ segments: [] });
   if (url.pathname === '/v3/contacts') {
     assert.equal(url.searchParams.get('status'), null, 'deleted contacts must not be requested');
+    if (url.searchParams.has('email')) {
+      if (mode === 'membership-outage') return response({}, 503);
+      const email = url.searchParams.get('email');
+      return response({ contacts: liveEmails.has(email) ? [contact(email)] : [] });
+    }
     if (mode === 'malformed') return response({});
     if (mode === 'empty') return response({ contacts: [] });
     if (url.searchParams.has('cursor')) {
@@ -135,6 +141,7 @@ try {
   }
   database.prepare("INSERT INTO magic_links(member_id,token_hash,expires_at) VALUES (?,'old-link','2099-01-01')").run(member.id);
   mode = 'segment-error';
+  liveEmails.delete('removed@example.org');
   const sync = await (await call('/api/admin/sync-members', 'POST')).json();
   assert.equal(sync.synced, 2);
   assert.equal(sync.removed, 1);
@@ -152,6 +159,19 @@ try {
   assert.equal((await (await call('/api/admin/sync-members', 'POST')).json()).removed, 2, 'a complete, valid empty list removes all former members');
   mode = 'normal';
   assert.equal((await (await call('/api/admin/sync-members', 'POST')).json()).synced, 2, 're-added members return');
+  const keepId = database.prepare("SELECT id FROM members WHERE email='keep@example.org'").get().id;
+  const keepValue = `member:${keepId}`;
+  const keepCookie = `semcme_member=${encodeURIComponent(keepValue + '.' + createHmac('sha256', process.env.COOKIE_SECRET).update(keepValue).digest('base64url'))}`;
+  assert.equal((await (await call('/api/auth/session', 'GET', { cookie: keepCookie })).json()).authenticated, true);
+  mode = 'membership-outage';
+  assert.equal((await call('/api/auth/session', 'GET', { cookie: keepCookie })).status, 503, 'outages must not authorize from a stale local roster');
+  assert.equal(database.prepare('SELECT cc_status FROM members WHERE id=?').get(keepId).cc_status, 'constant_contact_list', 'outages must not permanently remove members');
+  mode = 'normal';
+  liveEmails.delete('keep@example.org');
+  assert.equal((await (await call('/api/auth/session', 'GET', { cookie: keepCookie })).json()).authenticated, false, 'CC removal revokes an existing session WITHOUT admin sync');
+  assert.equal((await call('/api/library', 'GET', { cookie: keepCookie })).status, 401);
+  const deniedLogin = await realFetch(base + '/api/auth/request-link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'keep@example.org' }) });
+  assert.equal(deniedLogin.status, 404, 'a stale roster entry must not allow a new sign-in link');
   console.log('PASS: shared OAuth reconnect, token rotation concurrency, persistence, scheduled renewal, complete paginated member sync, removal, revoked sessions, safe failures, empty lists, and re-addition.');
 } finally {
   globalThis.fetch = realFetch;

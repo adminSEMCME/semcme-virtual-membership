@@ -52,13 +52,13 @@ try {
   assert.equal(reviewPdf.headers.get('cache-control'), 'no-store');
   assert.match(reviewPdf.headers.get('content-disposition'), /attachment/);
   assert.equal(Buffer.from(await reviewPdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
-  assert.equal(material.additionalTopics, false);
+  assert.equal('additionalTopics' in material, false);
   const tagged = { ...material, tagIds: ['competency-communication', 'competency-professionalism', 'survey-evaluation'] };
   assert.equal((await request('/api/admin/catalog/material', 'POST', tagged)).status, 200);
   material = await readMaterial();
   assert.equal(material.tags.length, 3);
   assert.equal(material.needsReview, true);
-  assert.equal(material.additionalTopics, false);
+  assert.equal('additionalTopics' in material, false);
   assert.equal((await request('/api/admin/catalog/material', 'POST', tagged)).status, 409, 'stale edits cannot overwrite a saved change');
   const duplicate = await request('/api/admin/catalog/material', 'POST', { title: 'Duplicate link', url: 'https://www.youtube.com/watch?v=abcdefghijk', type: 'recording', tagIds: [] });
   assert.equal(duplicate.status, 409);
@@ -71,10 +71,10 @@ try {
   assert.equal((await request('/api/admin/catalog/tag', 'DELETE', usedTag)).status, 409);
   assert.equal((await request('/api/admin/catalog/material', 'POST', { ...material, tagIds: [], competencyReviewed: true, surveyReviewed: false })).status, 200);
   material = await readMaterial();
-  assert.equal(material.additionalTopics, false);
+  assert.equal('additionalTopics' in material, false);
   assert.equal((await request('/api/admin/catalog/material', 'POST', { ...material, tagIds: [], surveyReviewed: true })).status, 200);
   material = await readMaterial();
-  assert.equal(material.additionalTopics, true);
+  assert.equal('additionalTopics' in material, false);
   assert.equal(material.needsReview, false);
   const newTag = await request('/api/admin/catalog/tag', 'POST', { name: 'Test category', taxonomy: 'survey', enabled: true });
   assert.equal(newTag.status, 200);

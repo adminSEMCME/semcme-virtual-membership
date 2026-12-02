@@ -8,7 +8,7 @@ import { createHmac } from 'node:crypto';
 import { classifyEvent } from '../data/program-sync.js';
 
 const dir = await mkdtemp(join(tmpdir(), 'vm-sync-test-'));
-Object.assign(process.env, { VERCEL: '1', SQLITE_DATABASE_PATH: join(dir, 'test.db'), DATABASE_URL: '', POSTGRES_URL: '', ADMIN_PASSWORD: 'test-password', GLOBAL_ADMIN_PASSWORD: '', GLOBAL_ADMIN_USERNAME: '', ADMIN_USERNAME: '', CRON_SECRET: 'test-cron-secret', COOKIE_SECRET: 'isolated-test-cookie-secret' });
+Object.assign(process.env, { NODE_ENV: 'test', ALLOW_LOCAL_MEMBERSHIP_FOR_TESTS: '1',  VERCEL: '1', SQLITE_DATABASE_PATH: join(dir, 'test.db'), DATABASE_URL: '', POSTGRES_URL: '', ADMIN_PASSWORD: 'test-password', GLOBAL_ADMIN_PASSWORD: '', GLOBAL_ADMIN_USERNAME: '', ADMIN_USERNAME: '', CRON_SECRET: 'test-cron-secret', COOKIE_SECRET: 'isolated-test-cookie-secret' });
 const realFetch = globalThis.fetch;
 let sourceCalls = 0;
 let mode = 'normal';

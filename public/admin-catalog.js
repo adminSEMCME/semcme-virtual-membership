@@ -1,7 +1,7 @@
 export function filterAdminMaterials(materials, { view = 'all', categoryId = '', search = '', status = 'all' } = {}) {
   const query = search.trim().toLowerCase();
   return materials.filter(m => {
-    if (view === 'additional' && !m.additionalTopics) return false;
+    if (!['all', 'competency', 'survey', 'topic'].includes(view)) return false;
     if (['competency', 'survey', 'topic'].includes(view) && !m.tags.some(t => t.taxonomy === view && (!categoryId || t.id === categoryId))) return false;
     if (status === 'pending' && !m.needsReview) return false;
     if (status === 'complete' && m.needsReview) return false;
@@ -47,8 +47,8 @@ export function initializeCatalogAdmin({ api, esc, confirmAction, withLoading })
     let result;
     if (!data.enabled) result = 'This material is hidden from the updated member library.';
     else if (acgmeIds.length) result = `Will appear in All Materials and ${data.tagIds.length} selected ${data.tagIds.length === 1 ? 'category' : 'categories'} (when those categories are visible).`;
-    else if (data.competencyReviewed && data.surveyReviewed) result = 'Both ACGME reviews are complete with no ACGME connections: will appear in Additional Topics, All Materials, and assigned subject topics.';
-    else result = 'ACGME mapping still needs review: appears in All Materials and assigned subject topics, not Additional Topics.';
+    else if (data.competencyReviewed && data.surveyReviewed) result = 'Both ACGME reviews are complete. Will appear in All Materials and assigned subject topics/specialties.';
+    else result = 'ACGME mapping still needs review: appears in All Materials and assigned subject topics/specialties.';
     if (acgmeIds.length && (!data.competencyReviewed || !data.surveyReviewed)) result += ' Some mapping still needs review.';
     $('#catalogPlacement').textContent = result;
   }
@@ -99,7 +99,7 @@ export function initializeCatalogAdmin({ api, esc, confirmAction, withLoading })
       search: $('#catalogSearch').value, status: $('#catalogFilter').value,
     });
     $('#catalogCount').textContent = `${materials.length} of ${state.materials.length} materials`;
-    $('#catalogMaterialRows').innerHTML = materials.map(material => `<button type="button" data-catalog-kind="material" data-id="${esc(material.id)}" aria-current="${selectedId('material') === material.id}"><strong>${esc(material.title)}</strong><small>${esc([material.presenter, material.itemDate].filter(Boolean).join(' · '))}</small><small>${esc(material.tags.map(tag => tag.name).join(' · ') || (material.additionalTopics ? 'Additional Topics' : 'No categories assigned'))}</small><small>${material.enabled ? '' : 'Hidden · '}<span class="${material.needsReview ? 'review-pending' : 'review-complete'}">${material.needsReview ? 'Needs review' : 'Review complete'}</span></small></button>`).join('') || `<p>${state.materials.length ? 'No materials match these filters.' : 'No materials have been added to the new library yet. Add one here, or bring in the existing videos during the next preparation step.'}</p>`;
+    $('#catalogMaterialRows').innerHTML = materials.map(material => `<button type="button" data-catalog-kind="material" data-id="${esc(material.id)}" aria-current="${selectedId('material') === material.id}"><strong>${esc(material.title)}</strong><small>${esc([material.presenter, material.itemDate].filter(Boolean).join(' · '))}</small><small>${esc(material.tags.map(tag => tag.name).join(' · ') || 'No categories assigned')}</small><small>${material.enabled ? '' : 'Hidden · '}<span class="${material.needsReview ? 'review-pending' : 'review-complete'}">${material.needsReview ? 'Needs review' : 'Review complete'}</span></small></button>`).join('') || `<p>${state.materials.length ? 'No materials match these filters.' : 'No materials have been added to the new library yet. Add one here, or bring in the existing videos during the next preparation step.'}</p>`;
     $('#catalogTagRows').innerHTML = state.tags.map(tag => `<button type="button" data-catalog-kind="tag" data-id="${esc(tag.id)}" aria-current="${selectedId('tag') === tag.id}"><strong>${esc(tag.name)}</strong><small>${tag.taxonomy === 'competency' ? 'ACGME Competency' : tag.taxonomy === 'survey' ? 'ACGME Survey Area' : 'Subject Topic'} · ${state.materials.filter(material => material.tags.some(assigned => assigned.id === tag.id)).length} materials${tag.enabled ? '' : ' · Hidden'}</small></button>`).join('') || '<p>No categories yet.</p>';
     $('#catalogSeriesRows').innerHTML = state.series.map(series => `<button type="button" data-catalog-kind="series" data-id="${esc(series.id)}" aria-current="${selectedId('series') === series.id}"><strong>${esc(series.title)}</strong><small>${state.materials.filter(material => material.seriesId === series.id).length} materials</small></button>`).join('') || '<p>No series yet. Create a series to group related sessions.</p>';
   }
