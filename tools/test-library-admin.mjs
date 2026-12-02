@@ -31,6 +31,7 @@ try {
     return { status: response.status, data: await response.json(), cookie: response.headers.get('set-cookie')?.split(';')[0] };
   };
   assert.equal((await request('/api/admin/catalog')).status, 401);
+  assert.equal((await request('/api/admin/catalog/review.pdf')).status, 401);
   assert.equal((await request('/api/admin/catalog/material', 'POST', {})).status, 401);
   assert.equal((await request('/api/admin/catalog/material', 'DELETE', {})).status, 401);
   cookie = (await request('/api/admin/login', 'POST', { password: 'test-password' })).cookie;
@@ -45,6 +46,12 @@ try {
   const readMaterial = async () => (await request('/api/admin/catalog')).data.materials.find(m => m.id === id);
   let material = await readMaterial();
   assert.equal(material.needsReview, true);
+  const reviewPdf = await realFetch(base + '/api/admin/catalog/review.pdf', { headers: { cookie } });
+  assert.equal(reviewPdf.status, 200);
+  assert.equal(reviewPdf.headers.get('content-type'), 'application/pdf');
+  assert.equal(reviewPdf.headers.get('cache-control'), 'no-store');
+  assert.match(reviewPdf.headers.get('content-disposition'), /attachment/);
+  assert.equal(Buffer.from(await reviewPdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
   assert.equal(material.additionalTopics, false);
   const tagged = { ...material, tagIds: ['competency-communication', 'competency-professionalism', 'survey-evaluation'] };
   assert.equal((await request('/api/admin/catalog/material', 'POST', tagged)).status, 200);

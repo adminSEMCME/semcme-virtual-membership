@@ -11,6 +11,7 @@ import { postgresOptions } from './data/postgres-options.js';
 import { createLibraryCatalog } from './data/library-catalog.js';
 import { memberCatalog } from './data/library-taxonomy.js';
 import { syncCatalogEvents } from './data/catalog-event-sync.js';
+import { createMaterialReviewPdf } from './data/material-review-pdf.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 
@@ -1720,6 +1721,11 @@ async function api(req, res, path) {
     if (!admin(req)) return json(res,401,{error:'Admin login required.'});
     try {
       if (path === '/api/admin/catalog' && req.method === 'GET') return json(res,200,await catalog.read());
+      if (path === '/api/admin/catalog/review.pdf' && req.method === 'GET') {
+        const pdf = await createMaterialReviewPdf(await catalog.read());
+        res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="materials-to-review.pdf"', 'Cache-Control': 'no-store', 'Content-Length': pdf.length });
+        return res.end(pdf);
+      }
       const kind = path.slice('/api/admin/catalog/'.length);
       const save = { material: catalog.saveMaterial, tag: catalog.saveTag, series: catalog.saveSeries }[kind];
       if (!save) return json(res,404,{error:'Not found'});

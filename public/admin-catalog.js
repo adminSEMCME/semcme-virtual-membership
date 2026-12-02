@@ -190,6 +190,30 @@ export function initializeCatalogAdmin({ api, esc, confirmAction, withLoading })
     $('#catalogBrowseCategory').value = ''; renderBrowseCategories(); renderLists();
   });
   $('#catalogSearch').addEventListener('input', () => { if (state) renderLists(); });
+  $('#catalogExportReview').addEventListener('click', async event => {
+    if (busy) return;
+    const requestGeneration = generation;
+    try {
+      await withLoading(event.currentTarget, 'Creating PDF...', async () => {
+        const response = await fetch('/api/admin/catalog/review.pdf', { cache: 'no-store' });
+        if (!response.ok) {
+          const body = await response.json().catch(() => ({}));
+          throw new Error(body.error || 'Unable to export materials. Please try again.');
+        }
+        const blob = await response.blob();
+        if (requestGeneration !== generation) return;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'materials-to-review.pdf';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        message('Review PDF downloaded from saved materials. Unsaved edits are not included.', true);
+      });
+    } catch (error) { if (requestGeneration === generation) message(error.message); }
+  });
   $('#catalogFilter').addEventListener('change', () => { if (state) renderLists(); });
   const tabs = [...document.querySelectorAll('[data-catalog-tab]')];
   function selectTab(button) {
