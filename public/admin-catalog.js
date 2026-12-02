@@ -196,6 +196,12 @@ export function initializeCatalogAdmin({ api, esc, confirmAction, withLoading })
     try {
       await withLoading(event.currentTarget, 'Creating PDF...', async () => {
         const response = await fetch('/api/admin/catalog/review.pdf', { cache: 'no-store' });
+        if (requestGeneration !== generation) return;
+        if (response.status === 204) {
+          message('No material needs to be reviewed.', true);
+          window.alert('No material needs to be reviewed.');
+          return;
+        }
         if (!response.ok) {
           const body = await response.json().catch(() => ({}));
           throw new Error(body.error || 'Unable to export materials. Please try again.');

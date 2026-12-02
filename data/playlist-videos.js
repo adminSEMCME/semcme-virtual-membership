@@ -132,7 +132,7 @@ export const playlistVideos = {
   ],
   'PLRSo5uXl0WzWNuKxAPsg7a6Y0bSJDHOJY': [
     video('2020 SEMCME Fetal Assessment Course', 'CnLczdfx9WE'),
-    video('2020-21 Postgraduate Course in Ob/Gyn: Genetics', 'y7eh2MsiTGw'),
+    video('2020-21 Postgraduate Course in OBGYN: Genetics', 'y7eh2MsiTGw'),
     video('2021 Endocrinopathy', 'YsbAbHE3XaM'),
     video('Fetal Assessment Course', 'nF25A38uiw8'),
     video('2021-22 Postgraduate Course in ObGyn: GENETICS', 'bbtEjehv8KY'),

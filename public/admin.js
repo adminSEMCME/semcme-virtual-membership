@@ -1,4 +1,6 @@
 import { initializeCatalogAdmin } from './admin-catalog.js';
+import { initializeAdminHelp } from './admin-help.js';
+initializeAdminHelp(document.querySelector('.catalog-help'));
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) =>
@@ -231,15 +233,23 @@ async function load() {
     $("#dashboard").classList.remove("hidden");
     renderHeroEvents(d.heroEvents || []);
     renderMembers(d.members || []);
+    $('#constantContactStatus').textContent = d.constantContactConfigured
+      ? 'Constant Contact connection is saved for all admins. Sync members renews access automatically when needed.'
+      : 'Constant Contact is not connected. Ask the integration owner to connect once for all admins.';
     renderInstitutionSegments(d.virtualInstitutionSegments || []);
     renderSupport(d.support || []);
     await catalogAdmin.load();
     const resourceCount = d.catalogStats?.materials || 0;
     $("#stats").innerHTML =
-      `<div class="stat"><strong>${d.catalogStats?.visible || 0}</strong><span>visible materials</span></div><div class="stat"><strong>${resourceCount}</strong><span>library items</span></div><div class="stat"><strong>${(d.members || []).length}</strong><span>members in database</span></div><div class="stat"><strong>${(d.support || []).filter((x) => x.status === "new").length}</strong><span>new questions</span></div>`;
+      `<div class="stat"><strong>${d.catalogStats?.visible || 0}</strong><span>visible materials</span></div><div class="stat"><strong>${resourceCount}</strong><span>library items</span></div><div class="stat"><strong>${(d.members || []).length}</strong><span>current members</span></div><div class="stat"><strong>${(d.support || []).filter((x) => x.status === "new").length}</strong><span>new questions</span></div>`;
     if (pageParams.get("cc") === "failed") {
-      $("#memberSyncStatus").textContent = "Constant Contact reconnect failed. Check that the callback URL is saved in the Constant Contact app.";
+      $("#memberSyncStatus").textContent = "Constant Contact reconnect failed. Ask the integration owner to check the app's callback URL and authorization.";
       $("#memberSyncStatus").className = "form-status";
+      pageParams.delete('cc');
+    } else if (pageParams.get('cc') === 'connected') {
+      $('#memberSyncStatus').textContent = 'Constant Contact connected for all admins. You can now sync members.';
+      $('#memberSyncStatus').className = 'form-status success';
+      pageParams.delete('cc');
     }
   } catch {}
 }
@@ -291,7 +301,7 @@ $("#syncMembers").addEventListener("click", async (e) => {
       api("/api/admin/sync-members", { method: "POST" }),
     );
     status.textContent = d.configured
-      ? `Synced ${d.synced} members from Constant Contact. Checked ${d.institutionSegments || 0} institution ${Number(d.institutionSegments || 0) === 1 ? "segment" : "segments"} and updated ${d.institutionSynced || 0} institution ${Number(d.institutionSynced || 0) === 1 ? "value" : "values"}.`
+      ? `Synced ${d.synced} members from Constant Contact. Removed ${d.removed || 0} members no longer on the membership list. Updated ${d.institutionSynced || 0} institution labels.${d.warning ? ` ${d.warning}` : ''}`
       : "Constant Contact Virtual Members list lookup is not configured yet.";
     status.className = d.configured ? "form-status success" : "form-status";
     await load();

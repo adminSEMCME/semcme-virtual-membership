@@ -4,7 +4,10 @@
 .catalog-help h3 { color: #174569; margin: 0 0 8px; font-size: 17px; }
 .catalog-help p { margin: 8px 0; }
 .catalog-help-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin-top: 16px; }
-.catalog-help-grid section { background: #fff; border: 1px solid #eadfbc; border-radius: 8px; padding: 18px; }
+.catalog-help-grid { align-items: start; }
+.catalog-help-item { background: #fff; border: 1px solid #eadfbc; border-radius: 8px; padding: 18px; }
+.catalog-help-item > summary { color: #174569; font-size: 17px; }
+.catalog-help-item[open] > summary { margin-bottom: 12px; }
 .catalog-help-grid ul,.catalog-help-grid ol { padding-left: 20px; margin: 0; }
 .catalog-help-grid li + li { margin-top: 6px; }
 .legacy-controls > summary { cursor: pointer; color: #536573; font-weight: 700; }

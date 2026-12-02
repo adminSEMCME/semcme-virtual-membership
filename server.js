@@ -1,4 +1,7 @@
 import http from 'node:http';
+import { createConstantContactAuth } from './data/constant-contact-auth.js';
+import { withSharedLock } from './data/shared-lock.js';
+import { displayWordingReplacer } from './data/display-wording.js';
 import { fileURLToPath } from 'node:url';
 import { migratePrograms, reconcileEvents, eventKey } from './data/program-sync.js';
 import { readFile, mkdir } from 'node:fs/promises';
@@ -55,12 +58,11 @@ const ccClientId = process.env.CONSTANT_CONTACT_CLIENT_ID || '';
 const ccClientSecret = process.env.CONSTANT_CONTACT_CLIENT_SECRET || '';
 const ccRefreshToken = process.env.CONSTANT_CONTACT_REFRESH_TOKEN || '';
 const ccVirtualMembersListId = process.env.CONSTANT_CONTACT_VIRTUAL_MEMBERSHIP_LIST_ID || '';
-const ccVirtualMembersListName = process.env.CONSTANT_CONTACT_VIRTUAL_MEMBERSHIP_LIST_NAME || 'SEMCME - Virtual Members';
+const ccVirtualMembersListName = 'SEMCME Virtual Members (ALL Contacts)';
 const ccVirtualInstitutionFieldId = process.env.CONSTANT_CONTACT_VIRTUAL_INSTITUTION_FIELD_ID || '';
 const ccVirtualInstitutionFieldName = process.env.CONSTANT_CONTACT_VIRTUAL_INSTITUTION_FIELD_NAME || 'Virtual Member Institution';
 const ccRedirectUri = process.env.CONSTANT_CONTACT_REDIRECT_URI || `${productionBaseUrl}/api/admin/constant-contact/callback`;
 const registrationUrl = process.env.VIRTUAL_MEMBERSHIP_REGISTRATION_URL || 'https://lp.constantcontactpages.com/sl/8vmbMa9';
-const constantContactConfigured = Boolean((ccAccessToken || (ccClientId && ccClientSecret && ccRefreshToken)) && (ccVirtualMembersListId || ccVirtualMembersListName));
 const databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
 const databasePath = process.env.SQLITE_DATABASE_PATH || (process.env.VERCEL ? '/tmp/semcme.db' : join(root, 'data', 'semcme.db'));
 const ccTokenState = {
@@ -375,7 +377,7 @@ for (const r of existingRegistrations) {
 }
 
 const mime = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.svg':'image/svg+xml', '.png':'image/png', '.ico':'image/x-icon', '.json':'application/json; charset=utf-8' };
-const json = (res, status, body, headers={}) => { res.writeHead(status, { 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store', ...headers }); res.end(JSON.stringify(body)); };
+const json = (res, status, body, headers={}) => { res.writeHead(status, { 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store', ...headers }); res.end(JSON.stringify(body, displayWordingReplacer)); };
 const sign = value => `${value}.${createHmac('sha256', cookieSecret).update(value).digest('base64url')}`;
 const unsign = signed => {
   if (!signed) return '';
@@ -392,7 +394,7 @@ const memberId = req => {
   if (!value.startsWith('member:')) return 0;
   return Number(value.slice(7)) || 0;
 };
-const member = req => Boolean(memberId(req));
+const member = async req => Boolean(memberId(req) && await db.get("SELECT id FROM members WHERE id=$1 AND cc_status <> 'constant_contact_removed'", [memberId(req)]));
 const admin = req => validSigned(cookies(req).semcme_admin, 'admin');
 const cookie = (name, value, days=7) => `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${days*86400}${isProd?'; Secure':''}`;
 const clearCookie = name => `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
@@ -476,22 +478,7 @@ async function removeVirtualInstitutionSegmentName(value) {
   return saveVirtualInstitutionSegmentNames(names.filter((item) => item.toLowerCase() !== name.toLowerCase()));
 }
 
-let loadedStoredConstantContactTokens = false;
-async function loadStoredConstantContactTokens() {
-  if (loadedStoredConstantContactTokens) return;
-  loadedStoredConstantContactTokens = true;
-  const tokens = await getSettingJson('constant_contact_tokens', null);
-  if (!tokens) return;
-  ccTokenState.accessToken = tokens.accessToken || tokens.access_token || ccTokenState.accessToken;
-  ccTokenState.refreshToken = tokens.refreshToken || tokens.refresh_token || ccTokenState.refreshToken;
-}
-
-async function saveStoredConstantContactTokens() {
-  await setSettingJson('constant_contact_tokens', {
-    accessToken: ccTokenState.accessToken,
-    refreshToken: ccTokenState.refreshToken
-  });
-}
+const ccAuth = createConstantContactAuth({ db, getSetting: getSettingJson, setSetting: setSettingJson, clientId: ccClientId, clientSecret: ccClientSecret, redirectUri: ccRedirectUri, initialTokens: ccTokenState });
 
 function constantContactAuthorizationUrl(state) {
   const params = new URLSearchParams({
@@ -502,34 +489,6 @@ function constantContactAuthorizationUrl(state) {
     state
   });
   return `https://authz.constantcontact.com/oauth2/default/v1/authorize?${params}`;
-}
-
-async function exchangeConstantContactAuthorizationCode(code) {
-  if (!ccClientId || !ccClientSecret) throw new Error('Constant Contact client credentials are not configured.');
-  const credentials = Buffer.from(`${ccClientId}:${ccClientSecret}`).toString('base64');
-  const response = await fetch('https://authz.constantcontact.com/oauth2/default/v1/token', {
-    method: 'POST',
-    headers: {
-      Authorization: `Basic ${credentials}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Accept: 'application/json'
-    },
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: ccRedirectUri
-    })
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const detail = data.error_description || data.error || '';
-    throw new Error(`Constant Contact authorization failed ${response.status}${detail ? `: ${detail}` : ''}`);
-  }
-  ccTokenState.accessToken = data.access_token || '';
-  ccTokenState.refreshToken = data.refresh_token || ccTokenState.refreshToken;
-  ccTokenState.expiresAt = Date.now() + Math.max(Number(data.expires_in || 0) - 300, 60) * 1000;
-  await saveStoredConstantContactTokens();
-  return data;
 }
 
 function resourceIsRetired(resource) {
@@ -1184,51 +1143,12 @@ async function extractInstitution(contact) {
   return '';
 }
 
-async function refreshConstantContactAccessToken() {
-  await loadStoredConstantContactTokens();
-  if (!ccClientId || !ccClientSecret || !ccTokenState.refreshToken) {
-    throw new Error('Constant Contact access token expired and refresh credentials are not configured.');
-  }
-  const credentials = Buffer.from(`${ccClientId}:${ccClientSecret}`).toString('base64');
-  const r = await fetch('https://authz.constantcontact.com/oauth2/default/v1/token', {
-    method: 'POST',
-    headers: {
-      Authorization: `Basic ${credentials}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Accept: 'application/json'
-    },
-    body: new URLSearchParams({
-      grant_type: 'refresh_token',
-      refresh_token: ccTokenState.refreshToken
-    })
-  });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    const detail = data.error_description || data.error || '';
-    throw new Error(`Constant Contact token refresh returned ${r.status}${detail ? `: ${detail}` : '. Reconnect Constant Contact and update the access/refresh token env variables.'}`);
-  }
-  ccTokenState.accessToken = data.access_token || '';
-  ccTokenState.refreshToken = data.refresh_token || ccTokenState.refreshToken;
-  ccTokenState.expiresAt = Date.now() + Math.max(Number(data.expires_in || 0) - 300, 60) * 1000;
-  await saveStoredConstantContactTokens();
-  return ccTokenState.accessToken;
-}
-
-async function constantContactAccessToken() {
-  await loadStoredConstantContactTokens();
-  if (ccTokenState.accessToken && (!ccTokenState.expiresAt || Date.now() < ccTokenState.expiresAt)) {
-    return ccTokenState.accessToken;
-  }
-  return refreshConstantContactAccessToken();
-}
-
 async function constantContactGetResponse(url, retry = true) {
-  const token = await constantContactAccessToken();
-  const r = await fetch(url, { headers:{ Authorization:`Bearer ${token}` } });
-  if (r.status === 401 && retry && ccClientId && ccClientSecret && ccTokenState.refreshToken) {
-    ccTokenState.accessToken = '';
-    await refreshConstantContactAccessToken();
-    return constantContactGetResponse(url, false);
+  const token = await ccAuth.token();
+  let r = await fetch(url, { headers:{ Authorization:`Bearer ${token}` }, signal: AbortSignal.timeout(20000) });
+  if (r.status === 401 && retry) {
+    const renewed = await ccAuth.token(token);
+    r = await fetch(url, { headers: { Authorization: `Bearer ${renewed}` }, signal: AbortSignal.timeout(20000) });
   }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`Constant Contact returned ${r.status}`);
@@ -1242,13 +1162,17 @@ async function constantContactGet(url, retry = true) {
 
 function constantContactNextUrl(data) {
   const next = data._links?.next?.href || data.links?.next || '';
-  return next ? (next.startsWith('http') ? next : `${ccBase}${next}`) : '';
+  if (!next) return '';
+  const url = new URL(next.startsWith('/v3/') ? next : next.replace(/^\//, ''), `${ccBase}/`);
+  if (url.origin !== new URL(ccBase).origin || !url.pathname.startsWith('/v3/')) throw new Error('Constant Contact returned an invalid pagination link.');
+  return url.href;
 }
 
 let resolvedVirtualMembersListId = '';
 async function virtualMembersListId() {
-  if (resolvedVirtualMembersListId) return resolvedVirtualMembersListId;
   if (ccVirtualMembersListId) {
+    const list = await constantContactGet(`${ccBase}/contact_lists/${encodeURIComponent(ccVirtualMembersListId)}`);
+    if (list.name !== ccVirtualMembersListName) throw new Error(`The configured Constant Contact list ID does not match ${ccVirtualMembersListName}. Ask the integration owner to correct the membership list settings.`);
     resolvedVirtualMembersListId = ccVirtualMembersListId;
     return resolvedVirtualMembersListId;
   }
@@ -1256,7 +1180,7 @@ async function virtualMembersListId() {
   const url = `${ccBase}/contact_lists?name=${encodeURIComponent(ccVirtualMembersListName)}&status=active&limit=50`;
   const data = await constantContactGet(url);
   const lists = data.lists || data.contact_lists || [];
-  const match = lists.find((list) => list.name === ccVirtualMembersListName) || lists[0];
+  const match = lists.find((list) => list.name === ccVirtualMembersListName);
   if (!match?.list_id) throw new Error(`Constant Contact list not found: ${ccVirtualMembersListName}`);
   resolvedVirtualMembersListId = match.list_id;
   return resolvedVirtualMembersListId;
@@ -1393,29 +1317,11 @@ async function constantContactContactDetail(contact) {
   return { ...contact, ...detail };
 }
 
-async function constantContactListMembershipCount(listId, mode) {
-  try {
-    const data = await constantContactGet(`${ccBase}/contact_lists/${encodeURIComponent(listId)}?include_membership_count=${mode}`);
-    return Number.isFinite(Number(data.membership_count)) ? Number(data.membership_count) : null;
-  } catch {
-    return null;
-  }
-}
-
-async function constantContactListSummary(listId) {
-  const [allCount, activeCount] = await Promise.all([
-    constantContactListMembershipCount(listId, 'all'),
-    constantContactListMembershipCount(listId, 'active')
-  ]);
-  return { allCount, activeCount };
-}
-
 async function constantContactListContacts({ email = '' } = {}) {
-  if (!constantContactConfigured) return { configured:false, records:[] };
+  if (!await ccAuth.configured()) return { configured:false, records:[] };
   const listId = await virtualMembersListId();
   const params = new URLSearchParams({
     lists: listId,
-    status: 'all',
     include: 'list_memberships,custom_fields',
     include_count: 'true',
     limit: email ? '1' : '500'
@@ -1426,9 +1332,11 @@ async function constantContactListContacts({ email = '' } = {}) {
   const records = [];
   for (let page = 0; page < 20 && url; page += 1) {
     const data = await constantContactGet(url);
-    records.push(...contactRecords(data));
+    if (!Array.isArray(data.contacts)) throw new Error('Constant Contact returned an incomplete contact list. No members were removed.');
+    records.push(...data.contacts);
     url = constantContactNextUrl(data);
   }
+  if (url) throw new Error('Constant Contact contact list exceeded the page limit. No members were removed.');
   return { configured:true, records, listId, listName:ccVirtualMembersListName };
 }
 
@@ -1449,24 +1357,41 @@ async function findConstantContactListMember(email) {
 }
 
 async function syncConstantContactMembers() {
-  const result = await constantContactListContacts();
-  if (!result.configured) return { configured:false, synced:0, databaseType:db.type };
-  const listSummary = await constantContactListSummary(result.listId);
-  let synced = 0;
-  let skipped = 0;
-  let missingInstitutions = 0;
-  for (const record of result.records) {
-    const detail = await constantContactContactDetail(record);
-    const member = await upsertMemberFromContact(detail);
-    if (member) {
-      synced += 1;
-      if (!member.institution) missingInstitutions += 1;
-    } else {
-      skipped += 1;
+  return withSharedLock(db, 'constant-contact-members', async renew => {
+    const result = await constantContactListContacts();
+    if (!result.configured) return { configured:false, synced:0, removed:0, databaseType:db.type };
+    await renew();
+    // Fetch and validate the entire snapshot before changing membership.
+    const contacts = [];
+    for (const record of result.records) {
+      await renew();
+      const detail = await constantContactContactDetail(record);
+      if (!emailOk(extractEmail(detail))) throw new Error('A Constant Contact member has no valid email. Sync stopped without removing members.');
+      contacts.push(detail);
     }
-  }
-  const institutionResult = await syncMemberInstitutionsFromSegments();
-  return { configured:true, synced, checked:result.records.length, skipped, missingInstitutions, ...institutionResult, databaseType:db.type, listId:result.listId, listName:result.listName, listAllCount:listSummary.allCount, listActiveCount:listSummary.activeCount };
+    const emails = new Set(contacts.map(extractEmail));
+    let missingInstitutions = 0;
+    for (const detail of contacts) {
+      await renew();
+      const saved = await upsertMemberFromContact(detail);
+      if (!saved.institution) missingInstitutions++;
+    }
+    let removed = 0;
+    const existing = await db.all("SELECT id,email FROM members WHERE cc_status <> 'constant_contact_removed'");
+    for (const row of existing) {
+      if (emails.has(row.email.toLowerCase())) continue;
+      await renew();
+      // Retain the audit record, but remove access and hide it from the admin roster.
+      await db.run("UPDATE members SET cc_status='constant_contact_removed', last_cc_sync_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE id=$1", [row.id]);
+      await db.run('DELETE FROM magic_links WHERE member_id=$1', [row.id]);
+      removed++;
+    }
+    let institutionResult = {};
+    let warning = '';
+    try { institutionResult = await syncMemberInstitutionsFromSegments(); }
+    catch { warning = 'Membership was synced, but institution labels could not refresh. Try Sync members again later.'; }
+    return { configured:true, synced:emails.size, removed, checked:result.records.length, missingInstitutions, ...institutionResult, warning, databaseType:db.type, listId:result.listId, listName:result.listName };
+  }, { waitMs: 0 });
 }
 
 async function createMagicLink(memberRow) {
@@ -1494,8 +1419,9 @@ async function createMagicLink(memberRow) {
 
 async function requestMagicLink(email) {
   let row = await db.get('SELECT * FROM members WHERE email=$1', [email]);
+  if (row?.cc_status === 'constant_contact_removed') row = null;
   let source = row ? 'database' : '';
-  if (row && !row.institution && constantContactConfigured) {
+  if (row && !row.institution && await ccAuth.configured()) {
     try {
       row = await syncMemberInstitutionFromSegments(email) || row;
     } catch (e) {
@@ -1551,19 +1477,8 @@ async function verifyMagicToken(token) {
   const email = clean(payload.email, 200).toLowerCase();
   if (!emailOk(email)) return null;
 
-  const memberRow = await upsertMemberFromContact(
-    {
-      email,
-      first_name: payload.first_name,
-      last_name: payload.last_name,
-      institution: payload.institution,
-      contact_id: payload.contact_id
-    },
-    payload.source || 'constant_contact_list'
-  );
-  if (!memberRow) return null;
-  await db.run('UPDATE members SET last_login_at=CURRENT_TIMESTAMP WHERE id=$1', [memberRow.id]);
-  return memberRow;
+  // Old sign-in links cannot recreate removed members or overwrite current membership.
+  return db.get("UPDATE members SET last_login_at=CURRENT_TIMESTAMP WHERE email=$1 AND cc_status <> 'constant_contact_removed' RETURNING *", [email]);
 }
 
 let virtualEventsCache = { at: 0, events: [] };
@@ -1633,13 +1548,20 @@ function parseSemcmeVirtualSlides(html) {
 }
 
 async function api(req, res, path) {
+  if (path === '/api/cron/refresh-constant-contact' && req.method === 'GET') {
+    const secret = process.env.CRON_SECRET;
+    if (!secret || req.headers.authorization !== `Bearer ${secret}`) return json(res,401,{error:'Unauthorized'});
+    if (!await ccAuth.configured()) return json(res,200,{ok:true,configured:false});
+    await ccAuth.token();
+    return json(res,200,{ok:true,configured:true});
+  }
   if (path === '/api/cron/sync-programs' && req.method === 'GET') {
     const secret = process.env.CRON_SECRET;
     if (!secret || req.headers.authorization !== `Bearer ${secret}`) return json(res,401,{error:'Unauthorized'});
     const events = await getVirtualEvents(true);
     return json(res,200,{ok:true,count:events.length});
   }
-  if (path === '/api/config' && req.method === 'GET') return json(res,200,{ authenticated:member(req), emailConfigured:Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) || Boolean(process.env.RESEND_API_KEY), constantContactConfigured, registrationUrl });
+  if (path === '/api/config' && req.method === 'GET') return json(res,200,{ authenticated:await member(req), emailConfigured:Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) || Boolean(process.env.RESEND_API_KEY), constantContactConfigured: await ccAuth.configured(), registrationUrl });
   if (path === '/api/auth/request-link' && req.method === 'POST') {
     const b=await readBody(req); const email=clean(b.email,200).toLowerCase();
     if (!emailOk(email)) return json(res,400,{error:'Enter a valid email address.'});
@@ -1654,18 +1576,18 @@ async function api(req, res, path) {
   }
   if (path === '/api/logout' && req.method === 'POST') return json(res,200,{ok:true},{'Set-Cookie':clearCookie('semcme_member')});
   if (path === '/api/library' && req.method === 'GET') {
-    if (!member(req)) return json(res,401,{error:'Member login required.'});
+    if (!await member(req)) return json(res,401,{error:'Member login required.'});
     let events = [];
     try { events = await getVirtualEvents(); } catch(e) { console.error(e.message); }
     return json(res,200,{banner:defaultBanner,events,programs:await getLibraryPrograms()});
   }
   if (path === '/api/catalog' && req.method === 'GET') {
-    if (!member(req)) return json(res,401,{error:'Member login required.'});
+    if (!await member(req)) return json(res,401,{error:'Member login required.'});
     try { return json(res,200,memberCatalog(await catalog.read())); }
     catch { return json(res,503,{error:'The materials could not load. Please try again.'}); }
   }
   if (path === '/api/virtual-events' && req.method === 'GET') {
-    if (!member(req)) return json(res,401,{error:'Member login required.'});
+    if (!await member(req)) return json(res,401,{error:'Member login required.'});
     let events = [];
     try { events = await getVirtualEvents(); } catch(e) { console.error(e.message); }
     return json(res,200,{events,updatedAt:virtualEventsCache.at});
@@ -1689,6 +1611,7 @@ async function api(req, res, path) {
       res.writeHead(302, { Location:'/admin.html' });
       return res.end();
     }
+    if (isProd && db.type !== 'postgres') return json(res,503,{error:'A persistent shared database is required before connecting Constant Contact.'});
     if (!ccClientId || !ccClientSecret) return json(res,500,{error:'Constant Contact client credentials are not configured.'});
     const state = randomBytes(16).toString('hex');
     res.writeHead(302, {
@@ -1703,12 +1626,13 @@ async function api(req, res, path) {
     const code = clean(url.searchParams.get('code') || '', 1000);
     const expectedState = unsign(cookies(req).semcme_cc_oauth_state);
     const headers = { 'Set-Cookie':clearCookie('semcme_cc_oauth_state') };
+    if (isProd && db.type !== 'postgres') return json(res,503,{error:'A persistent shared database is required before connecting Constant Contact.'});
     if (!expectedState || returnedState !== expectedState || !code) {
       res.writeHead(302, { ...headers, Location:'/admin.html?cc=failed' });
       return res.end();
     }
     try {
-      await exchangeConstantContactAuthorizationCode(code);
+      await ccAuth.authorize(code);
       res.writeHead(302, { ...headers, Location:'/admin.html?cc=connected' });
       return res.end();
     } catch(e) {
@@ -1723,6 +1647,10 @@ async function api(req, res, path) {
       if (path === '/api/admin/catalog' && req.method === 'GET') return json(res,200,await catalog.read());
       if (path === '/api/admin/catalog/review.pdf' && req.method === 'GET') {
         const pdf = await createMaterialReviewPdf(await catalog.read());
+        if (!pdf) {
+          res.writeHead(204, { 'Cache-Control': 'no-store' });
+          return res.end();
+        }
         res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="materials-to-review.pdf"', 'Cache-Control': 'no-store', 'Content-Length': pdf.length });
         return res.end(pdf);
       }
@@ -1750,14 +1678,14 @@ async function api(req, res, path) {
       catalogStats: db.type === 'postgres' ? await db.get("SELECT count(*)::int AS materials, count(*) FILTER (WHERE enabled)::int AS visible FROM library_materials") : {materials:0,visible:0},
       heroSyncedAt: await getSettingJson('virtual_hero_synced_at', 0),
       heroSyncError: await getSettingJson('virtual_hero_sync_error', ''),
-      constantContactConfigured,
+      constantContactConfigured: await ccAuth.configured(),
       databaseType:db.type,
       constantContactListId:ccVirtualMembersListId || resolvedVirtualMembersListId || '',
       constantContactListName:ccVirtualMembersListName,
       registrationUrl,
       virtualInstitutionSegments:await getVirtualInstitutionSegmentNames(),
       libraryPrograms:await getLibraryPrograms({ includeDisabled:true }),
-      members:await db.all('SELECT * FROM members ORDER BY created_at DESC LIMIT 500'),
+      members:await db.all("SELECT * FROM members WHERE cc_status <> 'constant_contact_removed' ORDER BY created_at DESC"),
       support:await db.all('SELECT * FROM support_requests ORDER BY created_at DESC LIMIT 250')
     });
   }

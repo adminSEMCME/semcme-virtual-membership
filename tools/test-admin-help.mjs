@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { initializeAdminHelp } from '../public/admin-help.js';
+import { displayWordingReplacer } from '../data/display-wording.js';
+
+const element = () => ({ open: false, listeners: {}, addEventListener(name, fn) { this.listeners[name] = fn; } });
+const items = Array.from({ length: 6 }, () => {
+  const item = element();
+  item.summary = element();
+  item.querySelector = () => item.summary;
+  return item;
+});
+const guide = { ...element(), querySelectorAll: () => items };
+initializeAdminHelp(guide, () => true);
+assert.ok(items.every(item => !item.open));
+assert.equal(guide.listeners.pointerenter, undefined, 'outer guide must never open on hover');
+items[0].listeners.pointerenter({ pointerType: 'mouse' });
+assert.ok(items.every(item => !item.open), 'hover has no effect when the outer guide is closed');
+guide.open = true;
+items[0].listeners.pointerenter({ pointerType: 'mouse' });
+assert.equal(items[0].open, true);
+items[1].listeners.pointerenter({ pointerType: 'mouse' });
+assert.equal(items[0].open, false);
+assert.equal(items[1].open, true);
+const click = index => items[index].summary.listeners.click({ preventDefault() {} });
+click(1);
+assert.equal(items[1].open, false);
+click(2);
+assert.equal(items[2].open, true);
+click(3);
+assert.equal(items[2].open, false);
+items[4].listeners.pointerenter({ pointerType: 'touch' });
+assert.equal(items[4].open, false, 'touch uses click, not hover');
+guide.open = false;
+guide.listeners.toggle({ target: guide });
+assert.ok(items.every(item => !item.open), 'closing the outer guide resets its sections');
+const html = await readFile(new URL('../public/admin.html', import.meta.url), 'utf8');
+assert.equal((html.match(/class="catalog-help-item"/g) || []).length, 6);
+assert.doesNotMatch(html, /<details[^>]*class="catalog-help[^>]*\bopen\b/);
+assert.match(html, /SEMCME Virtual Members \(ALL Contacts\)/);
+const legacy = { title: 'Ob/Gyn review', description: 'OB/GYN and obgyn topics', name: 'ob/gyn', url: 'https://example.org/Ob/Gyn', slug: 'obgyn', videos: [{ title: 'OB / GYN video' }] };
+const rendered = JSON.parse(JSON.stringify(legacy, displayWordingReplacer));
+assert.equal(rendered.title, 'OBGYN review');
+assert.equal(rendered.description, 'OBGYN and OBGYN topics');
+assert.equal(rendered.name, 'OBGYN');
+assert.equal(rendered.videos[0].title, 'OBGYN video');
+assert.equal(rendered.url, legacy.url);
+assert.equal(rendered.slug, 'obgyn');
+for (const file of ['public/admin.html', 'public/index.html', 'public/member-catalog.js', 'data/library.js', 'data/playlist-videos.js']) {
+  assert.doesNotMatch(await readFile(new URL('../' + file, import.meta.url), 'utf8'), /\bob\s*\/\s*gyn\b/i);
+}
+assert.match(await readFile(new URL('../public/index.html', import.meta.url), 'utf8'), /Browse by Topic\/Specialty/);
+console.log('PASS: closed help sections, click and hover behavior, one open section, outer guide click only, touch support, member removal instructions, and OBGYN normalization without URL changes.');

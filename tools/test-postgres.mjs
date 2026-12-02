@@ -20,6 +20,7 @@ const realFetch = globalThis.fetch;
 globalThis.fetch = async () => { throw new Error('External network disabled in migration test'); };
 const pool = new pg.Pool({ connectionString: url });
 let server;
+let testMemberId;
 try {
   const { default: handler } = await import('../server.js');
   server = http.createServer(handler);
@@ -38,7 +39,8 @@ try {
   const update = await realFetch(base + '/api/admin/library/resource', { method: 'POST', headers: { cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...resource, programSlug: program.slug, section, title: 'Local database migration test' }) });
   assert.equal(update.status, 200);
   assert.equal((await pool.query('SELECT title FROM vm_library_resources WHERE id=$1', [resource.id])).rows[0].title, 'Local database migration test');
-  const value = 'member:1';
+  testMemberId = (await pool.query("INSERT INTO vm_members(email,cc_status) VALUES ('postgres-session-test@example.org','local') RETURNING id")).rows[0].id;
+  const value = `member:${testMemberId}`;
   const memberCookie = 'semcme_member=' + encodeURIComponent(value + '.' + createHmac('sha256', process.env.COOKIE_SECRET).update(value).digest('base64url'));
   const library = await realFetch(base + '/api/library', { headers: { cookie: memberCookie } });
   assert.equal(library.status, 200);
@@ -48,5 +50,6 @@ try {
 } finally {
   globalThis.fetch = realFetch;
   if (server) await new Promise(resolve => server.close(resolve));
+  if (testMemberId) await pool.query('DELETE FROM vm_members WHERE id=$1', [testMemberId]);
   await pool.end();
 }

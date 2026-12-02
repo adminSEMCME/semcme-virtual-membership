@@ -80,6 +80,7 @@ try {
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM imported_programs WHERE active=1').get().n, 0);
   assert.ok(sqlite.prepare('SELECT id FROM library_resources WHERE id=?').get(item.id), 'manual resource retained');
   const value = 'member:1';
+  sqlite.prepare("INSERT INTO members (id,email,cc_status) VALUES (1,'program-test@example.org','local') ON CONFLICT(id) DO NOTHING").run();
   const memberCookie = `semcme_member=${encodeURIComponent(value + '.' + createHmac('sha256', process.env.COOKIE_SECRET).update(value).digest('base64url'))}`;
   const library = (await request('/api/library', undefined, { cookie: memberCookie })).data;
   assert.equal(library.events.length, 0);

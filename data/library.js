@@ -51,9 +51,9 @@ export const programs = [
     ]
   },
   {
-    slug: 'obgyn', name: 'OB/GYN', short: 'OB', description: 'OB/GYN education and fetal assessment resources.',
+    slug: 'obgyn', name: 'OBGYN', short: 'OB', description: 'OBGYN education and fetal assessment resources.',
     current: [{ title: '2025 Fetal Assessment Workshop', presenter: 'Jenna Wright Greenman, JD; Satinder Kaur, MD; Kara Patek, MD; Gregory Goyart, MD; Jeffrey Johnson, MD', date: 'August 1, 2025', type: 'recording', url: 'https://www.youtube.com/watch?v=N2_shcDcRpw' }],
-    archives: [{ title: 'OB/GYN and Fetal Assessment — Videos from 2020 to 2024', type: 'playlist', url: 'https://www.youtube.com/watch?v=Thke9h_D_A4&list=PLRSo5uXl0WzWNuKxAPsg7a6Y0bSJDHOJY', videos: playlistVideos['PLRSo5uXl0WzWNuKxAPsg7a6Y0bSJDHOJY'] }]
+    archives: [{ title: 'OBGYN and Fetal Assessment — Videos from 2020 to 2024', type: 'playlist', url: 'https://www.youtube.com/watch?v=Thke9h_D_A4&list=PLRSo5uXl0WzWNuKxAPsg7a6Y0bSJDHOJY', videos: playlistVideos['PLRSo5uXl0WzWNuKxAPsg7a6Y0bSJDHOJY'] }]
   },
   {
     slug: 'quality-improvement', name: 'Quality Improvement', short: 'QI', description: 'Training, tools, and recordings for effective quality improvement.',

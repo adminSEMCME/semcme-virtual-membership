@@ -66,14 +66,14 @@
           <p class="catalog-notice">Manage the member library here. Changes appear for members when they reload the page. Assign only confirmed category connections; leave unfinished reviews unchecked.</p>
           <details class="catalog-help">
             <summary>Need help? Open the admin quick guide</summary>
-            <p class="catalog-help-start">Caroline, start in <strong>Materials</strong> for everyday updates. Save each form and wait for the green confirmation before moving on.</p>
+            <p class="catalog-help-start">Start in <strong>Materials</strong> for everyday updates. Save each form and wait for the green confirmation before moving on.</p>
             <div class="catalog-help-grid">
-              <section><h3>1. Find or add a material</h3><ol><li>Search for the title and select a result to edit it. If it is missing, use Clear filters and search again before adding a duplicate.</li><li>For a new item, click <strong>Add material</strong>.</li><li>Enter the title, full video or resource link, and type. Add presenter, date, and description when known.</li></ol></section>
-              <section><h3>2. Choose categories</h3><ol><li>Check every confirmed ACGME Competency, Survey Area, and Subject topic that applies. A material can have several categories.</li><li>Check <strong>Competency review is complete</strong> only after reviewing that group. Do the same for <strong>Survey-area review is complete</strong>.</li><li>If unsure, leave the review box unchecked and explain the question in Internal review notes. Members cannot see these notes.</li></ol></section>
-              <section><h3>3. Save and check</h3><ol><li>Keep <strong>Include in the updated member library</strong> checked if members should see the item.</li><li>Click <strong>Save material</strong>, then confirm. A green message confirms it saved; a red message explains a problem to fix.</li><li>Open View member site and reload to check the result. Save before choosing another material or switching tabs.</li></ol></section>
-              <section><h3>Where materials appear</h3><ul><li><strong>All Materials:</strong> every visible material, including items still needing review.</li><li><strong>Category pages:</strong> materials assigned to that category.</li><li><strong>Additional Topics:</strong> both ACGME reviews are complete and no ACGME categories apply. Subject topics may still be selected. Do not mark reviews complete just to move an item here.</li></ul></section>
-              <section><h3>Group related sessions</h3><ol><li>Open <strong>Series &amp; sessions</strong>, click Add series, enter a title, and save.</li><li>Return to Materials. Open the first session, choose its series, set Session order to 1, and save.</li><li>Repeat for the other sessions using 2, 3, and so on. Choose each session's categories individually.</li></ol></section>
-              <section><h3>Hide, remove, or finish a review</h3><ul><li>To hide a material, uncheck <strong>Include in the updated member library</strong> and save. Check it again to restore visibility.</li><li><strong>Delete material</strong> permanently removes the item and its category connections. Hide it if you may need it later.</li><li>Use <strong>Needs review</strong> to find unfinished items.</li><li>Use <strong>Categories</strong> to add, rename, or hide categories. Hiding keeps assignments; deleting requires removing assignments first.</li></ul></section>
+              <details class="catalog-help-item" name="catalog-help-topic"><summary>1. Find or add a material</summary><ol><li>Search for the title and select a result to edit it. If it is missing, use Clear filters and search again before adding a duplicate.</li><li>For a new item, click <strong>Add material</strong>.</li><li>Enter the title, full video or resource link, and type. Add presenter, date, and description when known.</li></ol></details>
+              <details class="catalog-help-item" name="catalog-help-topic"><summary>2. Choose categories</summary><ol><li>Check every confirmed ACGME Competency, Survey Area, and Subject topic that applies. A material can have several categories.</li><li>Check <strong>Competency review is complete</strong> only after reviewing that group. Do the same for <strong>Survey-area review is complete</strong>.</li><li>If unsure, leave the review box unchecked and explain the question in Internal review notes. Members cannot see these notes.</li></ol></details>
+              <details class="catalog-help-item" name="catalog-help-topic"><summary>3. Save and check</summary><ol><li>Keep <strong>Include in the updated member library</strong> checked if members should see the item.</li><li>Click <strong>Save material</strong>, then confirm. A green message confirms it saved; a red message explains a problem to fix.</li><li>Open View member site and reload to check the result. Save before choosing another material or switching tabs.</li></ol></details>
+              <details class="catalog-help-item" name="catalog-help-topic"><summary>Where materials appear</summary><ul><li><strong>All Materials:</strong> every visible material, including items still needing review.</li><li><strong>Category pages:</strong> materials assigned to that category.</li><li><strong>Additional Topics:</strong> both ACGME reviews are complete and no ACGME categories apply. Subject topics may still be selected. Do not mark reviews complete just to move an item here.</li></ul></details>
+              <details class="catalog-help-item" name="catalog-help-topic"><summary>Group related sessions</summary><ol><li>Open <strong>Series &amp; sessions</strong>, click Add series, enter a title, and save.</li><li>Return to Materials. Open the first session, choose its series, set Session order to 1, and save.</li><li>Repeat for the other sessions using 2, 3, and so on. Choose each session's categories individually.</li></ol></details>
+              <details class="catalog-help-item" name="catalog-help-topic"><summary>Hide, remove, or finish a review</summary><ul><li>To hide a material, uncheck <strong>Include in the updated member library</strong> and save. Check it again to restore visibility.</li><li><strong>Delete material</strong> permanently removes the item and its category connections. Hide it if you may need it later.</li><li>Use <strong>Needs review</strong> to find unfinished items.</li><li>Use <strong>Categories</strong> to add, rename, or hide categories. Hiding keeps assignments; deleting requires removing assignments first.</li></ul></details>
             </div>
           </details>
           <p id="catalogStatus" class="form-status" role="status" aria-live="polite"></p>
@@ -119,7 +119,7 @@
                   <fieldset class="wide catalog-tag-group"><legend>ACGME Survey Areas</legend><p>Choose every confirmed connection.</p><div id="catalogSurveyTags" class="catalog-checkboxes"></div>
                     <label class="catalog-review"><input name="surveyReviewed" type="checkbox" /> Survey-area review is complete</label>
                   </fieldset>
-                  <fieldset class="wide catalog-tag-group"><legend>Subject topics</legend><p>Choose all relevant subjects, such as Faculty Development or OB/GYN. These can overlap with ACGME categories.</p><div id="catalogTopicTags" class="catalog-checkboxes"></div></fieldset>
+                  <fieldset class="wide catalog-tag-group"><legend>Subject topics</legend><p>Choose all relevant subjects, such as Faculty Development or OBGYN. These can overlap with ACGME categories.</p><div id="catalogTopicTags" class="catalog-checkboxes"></div></fieldset>
                   <p id="catalogPlacement" class="wide catalog-placement" aria-live="polite"></p>
                   <label class="wide">Internal review notes<textarea name="reviewNotes" rows="2" maxlength="10000" placeholder="Questions, proposed connections, or the reason no category applies"></textarea><small>For staff only. Suggested connections should stay here until confirmed.</small></label>
                   <label>Series<select name="seriesId"><option value="">No series</option></select></label>
@@ -181,10 +181,10 @@
                 <p id="memberSyncStatus" class="form-status" role="status" aria-live="polite"></p>
               </div>
               <div class="member-actions">
-                <a id="connectConstantContact" class="outline-button" href="/api/admin/constant-contact/connect" data-tooltip="Reconnect Constant Contact if syncing members stops working.">
+                <a id="connectConstantContact" class="outline-button" href="/api/admin/constant-contact/connect" data-tooltip="Only reconnect if authorization has expired or was revoked. One connection is shared by all admins.">
                   Reconnect Constant Contact
                 </a>
-                <button id="syncMembers" class="outline-button" type="button" data-tooltip="Pull members from the Constant Contact list and update institution labels from configured segments.">
+                <button id="syncMembers" class="outline-button" type="button" data-tooltip="Update members from the membership list, remove people no longer on it, and refresh institution labels.">
                   Sync members
                 </button>
                 <button id="exportMembers" class="outline-button" type="button" data-tooltip="Download the current members table as a CSV file.">
@@ -192,6 +192,12 @@
                 </button>
               </div>
             </div>
+            <p id="constantContactStatus" class="form-status" role="status"></p>
+            <details class="institution-guide">
+              <summary>How to remove a member</summary>
+              <ol><li>In Constant Contact, open <strong>SEMCME Virtual Members (ALL Contacts)</strong>.</li><li>Find the member and remove them from that list. Removing them only from an institution segment does not remove membership.</li><li>Return here and click <strong>Sync members</strong>. After a successful sync, the member disappears from this panel and loses website access.</li></ol>
+              <p>All admins share the website's Constant Contact connection. You do not need to reconnect with your own account before syncing. Only ask the integration owner to reconnect if authorization has expired or was revoked.</p>
+            </details>
             <div class="segment-settings">
               <div>
                 <h3>Institution segment checker</h3>
@@ -203,12 +209,12 @@
                 <details class="institution-guide">
                   <summary>How to add a new institution</summary>
                   <ol>
-                    <li>In Constant Contact, make sure the institution's members are on the Virtual Members list used by this website (normally <strong>SEMCME - Virtual Members</strong>).</li>
+                    <li>In Constant Contact, make sure the institution's members are on the Virtual Members list used by this website (<strong>SEMCME Virtual Members (ALL Contacts)</strong>).</li>
                     <li>Create or check a Constant Contact segment named <strong>Virtual Membership - [Institution] Contacts</strong>, replacing [Institution] with the institution name. Confirm that the segment includes the correct contacts.</li>
                     <li>Below, enter only the institution name. For <strong>Virtual Membership - Example Hospital Contacts</strong>, enter <strong>Example Hospital</strong>.</li>
                     <li>Click <strong>Add institution</strong>. Wait for the green confirmation and check that the name appears under Currently checked.</li>
                     <li>Click <strong>Sync members</strong> above. When it finishes, check the Institution column for a member of the new institution.</li>
-                    <li>If the label is missing, check the segment name and contact membership in Constant Contact, then sync again. For a connection error, use Reconnect Constant Contact and retry.</li>
+                    <li>If the label is missing, check the segment name and contact membership in Constant Contact, then sync again. Retry transient connection errors. If authorization has expired or was revoked, ask the integration owner to reconnect once for all admins.</li>
                   </ol>
                   <p>This form adds a name to the website's segment checker. It does not create a Constant Contact segment or enroll members. Removing a name stops future checks for that institution; it does not delete members or clear saved institution labels.</p>
                 </details>

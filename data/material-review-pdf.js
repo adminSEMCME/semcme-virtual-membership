@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import { normalizeWording } from './display-wording.js';
 
 export function materialsToReview(materials) {
   return materials.filter(m => !m.competencyReviewed || !m.surveyReviewed)
@@ -7,6 +8,7 @@ export function materialsToReview(materials) {
 
 export async function createMaterialReviewPdf(catalog, now = new Date()) {
   const materials = materialsToReview(catalog.materials);
+  if (!materials.length) return null;
   const doc = new PDFDocument({ size: 'LETTER', margins: { top: 62, bottom: 60, left: 48, right: 48 }, bufferPages: true,
     info: { Title: 'SEMCME Materials to Review', Author: 'SEMCME' } });
   const chunks = [];
@@ -27,10 +29,12 @@ export async function createMaterialReviewPdf(catalog, now = new Date()) {
   pageHeader();
   const optionsFor = link => ({ width, lineGap: 3, ...(link ? { link, underline: true } : {}) });
   function lineHeight(text, { bold = false, size = 10, link } = {}) {
+    if (!link) text = normalizeWording(text);
     doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(size);
     return doc.heightOfString(text, optionsFor(link)) + doc.currentLineHeight(true) * 0.35;
   }
   function line(text, { bold = false, size = 10, color = '#263545', link } = {}) {
+    if (!link) text = normalizeWording(text);
     doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(size).fillColor(color);
     const options = optionsFor(link);
     const height = doc.heightOfString(text, options);
@@ -43,7 +47,6 @@ export async function createMaterialReviewPdf(catalog, now = new Date()) {
   line(`${materials.length} materials | ACGME Competencies pending: ${materials.filter(m => !m.competencyReviewed).length} | Survey Areas pending: ${materials.filter(m => !m.surveyReviewed).length}`, { bold: true });
   line('Open each video or resource below to review its content. Amber labels mark unfinished reviews; green labels mark confirmed reviews.', { color: '#607080' });
   line('All saved materials with either review unfinished are included, even hidden materials. A confirmed review may correctly have no assigned categories.', { size: 9, color: '#607080' });
-  if (!materials.length) line('No materials need review. Both ACGME reviews are confirmed for all materials.', { bold: true });
   for (const [index, m] of materials.entries()) {
     const blocks = [
       [`${index + 1}. ${m.title}`, { bold: true, size: 13 }],
